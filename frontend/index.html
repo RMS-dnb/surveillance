@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentinel — Multi-Camera Surveillance</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body>
+
+<div class="layout">
+
+    <!-- ====== SIDEBAR ====== -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <span class="brand-shield">🛡️</span>
+            <div>
+                <div class="brand-title">Sentinel<span class="brand-ai">AI</span></div>
+                <div class="brand-sub">Multi-Camera System</div>
+            </div>
+        </div>
+
+        <nav class="sidebar-menu">
+            <button class="menu-item active" onclick="navigate('dashboard',this)">
+                <span class="mi-icon">📊</span>
+                <span class="mi-label">Dashboard</span>
+            </button>
+            <button class="menu-item" onclick="navigate('cameras',this)">
+                <span class="mi-icon">📷</span>
+                <span class="mi-label">Cameras</span>
+                <span class="mi-count" id="camCount">0</span>
+            </button>
+            <button class="menu-item" onclick="navigate('recordings',this)">
+                <span class="mi-icon">🎬</span>
+                <span class="mi-label">Recordings</span>
+            </button>
+            <button class="menu-item" onclick="navigate('alerts',this)">
+                <span class="mi-icon">🔔</span>
+                <span class="mi-label">Alerts</span>
+                <span class="mi-badge" id="navBadge" style="display:none">0</span>
+            </button>
+            <button class="menu-item" onclick="navigate('settings',this)">
+                <span class="mi-icon">⚙️</span>
+                <span class="mi-label">Settings</span>
+            </button>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="sf-status">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusLabel">Connecting...</span>
+            </div>
+            <div class="sf-clock" id="clock">00:00:00</div>
+        </div>
+    </aside>
+
+    <!-- ====== MAIN ====== -->
+    <main class="main">
+
+        <!-- Topbar -->
+        <header class="topbar">
+            <button class="hamburger" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+            <h1 class="topbar-title" id="pageTitle">Dashboard</h1>
+            <div class="topbar-right">
+                <div class="topbar-chip">
+                    <span class="chip-label">CAMERAS</span>
+                    <span class="chip-value" id="topCams">0</span>
+                </div>
+                <div class="topbar-chip">
+                    <span class="chip-label">ALERTS</span>
+                    <span class="chip-value" id="topAlerts">0</span>
+                </div>
+                <button class="arm-btn armed" id="globalArmBtn" onclick="toggleAllArm()">
+                    🔒 ALL ARMED
+                </button>
+            </div>
+        </header>
+
+        <!-- ====== DASHBOARD ====== -->
+        <section class="page active" id="page-dashboard">
+
+            <!-- Grid of camera tiles -->
+            <div class="cam-grid" id="camGrid">
+                <div class="empty">Loading cameras...</div>
+            </div>
+
+            <!-- Bottom summary row -->
+            <div class="summary-row" id="summaryRow" style="display:none">
+                <div class="sum-card">
+                    <div class="sum-val" id="sumOnline">0</div>
+                    <div class="sum-lbl">Online</div>
+                </div>
+                <div class="sum-card">
+                    <div class="sum-val" id="sumArmed">0</div>
+                    <div class="sum-lbl">Armed</div>
+                </div>
+                <div class="sum-card">
+                    <div class="sum-val" id="sumRecording">0</div>
+                    <div class="sum-lbl">Recording</div>
+                </div>
+                <div class="sum-card">
+                    <div class="sum-val" id="sumThreats">0</div>
+                    <div class="sum-lbl">Active Threats</div>
+                </div>
+                <div class="sum-card">
+                    <div class="sum-val" id="sumAlerts">0</div>
+                    <div class="sum-lbl">Total Alerts</div>
+                </div>
+                <div class="sum-card">
+                    <div class="sum-val" id="sumStorage">0 MB</div>
+                    <div class="sum-lbl">Storage</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ====== CAMERAS (manage) ====== -->
+        <section class="page" id="page-cameras">
+            <div class="page-bar">
+                <p class="page-desc">Manage connected cameras</p>
+                <button class="btn btn-primary" onclick="showAddCamera()">+ Add Camera</button>
+            </div>
+
+            <!-- Add camera form -->
+            <div class="add-cam-form" id="addCamForm" style="display:none">
+                <div class="form-card">
+                    <div class="form-title">Add New Camera</div>
+                    <div class="form-grid">
+                        <label class="flabel">
+                            <span>Camera ID</span>
+                            <input type="text" id="fcId" placeholder="e.g. cam_2">
+                        </label>
+                        <label class="flabel">
+                            <span>Name</span>
+                            <input type="text" id="fcName" placeholder="e.g. Back Door">
+                        </label>
+                        <label class="flabel">
+                            <span>Location</span>
+                            <input type="text" id="fcLocation" placeholder="e.g. Rear">
+                        </label>
+                        <label class="flabel">
+                            <span>Device Index</span>
+                            <input type="number" id="fcIndex" value="1" min="0">
+                        </label>
+                        <label class="flabel" style="grid-column:1/-1">
+                            <span>RTSP/HTTP URL (leave blank for local camera)</span>
+                            <input type="text" id="fcSource" placeholder="rtsp://user:pass@192.168.1.100:554/stream">
+                        </label>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn-primary" onclick="submitAddCamera()">Add Camera</button>
+                        <button class="btn btn-outline" onclick="hideAddCamera()">Cancel</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cam-manage-list" id="camManageList">
+                <div class="empty">No cameras</div>
+            </div>
+        </section>
+
+        <!-- ====== RECORDINGS ====== -->
+        <section class="page" id="page-recordings">
+            <div class="page-bar">
+                <p class="page-desc">Recorded footage across all cameras</p>
+                <div class="page-bar-actions">
+                    <select id="recCamFilter" onchange="loadRecordings()" class="select">
+                        <option value="">All Cameras</option>
+                    </select>
+                    <button class="btn btn-outline" onclick="loadRecordings()">🔄 Refresh</button>
+                </div>
+            </div>
+            <div class="rec-grid" id="recGrid">
+                <div class="empty">No recordings</div>
+            </div>
+        </section>
+
+        <!-- ====== ALERTS ====== -->
+        <section class="page" id="page-alerts">
+            <div class="page-bar">
+                <p class="page-desc">Alert history across all cameras</p>
+                <div class="page-bar-actions">
+                    <select id="alertCamFilter" onchange="loadAlertsFull()" class="select">
+                        <option value="">All Cameras</option>
+                    </select>
+                    <button class="btn btn-outline" onclick="loadAlertsFull()">🔄 Refresh</button>
+                </div>
+            </div>
+            <div class="alert-full-list" id="alertFullList">
+                <div class="empty">No alerts</div>
+            </div>
+        </section>
+
+        <!-- ====== SETTINGS ====== -->
+        <section class="page" id="page-settings">
+            <div class="page-bar">
+                <p class="page-desc">Global detection and alert configuration</p>
+                <button class="btn btn-primary" onclick="saveSettings()">💾 Save Changes</button>
+            </div>
+            <div class="settings-grid">
+                <div class="scard">
+                    <div class="scard-head">Motion Detection</div>
+                    <label class="sfield">
+                        <span class="sf-label">Min contour area (sensitivity)</span>
+                        <div class="sf-range">
+                            <input type="range" id="sContour" min="500" max="20000" step="500" value="5000" oninput="rangeSync(this)">
+                            <span class="sf-rval" id="sContour_v">5000</span>
+                        </div>
+                    </label>
+                </div>
+                <div class="scard">
+                    <div class="scard-head">Person Detection</div>
+                    <label class="sfield">
+                        <span class="sf-label">Confidence threshold</span>
+                        <div class="sf-range">
+                            <input type="range" id="sConf" min="0.1" max="0.9" step="0.05" value="0.5" oninput="rangeSync(this)">
+                            <span class="sf-rval" id="sConf_v">0.5</span>
+                        </div>
+                    </label>
+                </div>
+                <div class="scard">
+                    <div class="scard-head">Restricted Hours</div>
+                    <div class="sfield-row">
+                        <label class="sfield">
+                            <span class="sf-label">Start</span>
+                            <input type="number" id="sHrStart" min="0" max="23" value="22">
+                        </label>
+                        <span class="sfield-arrow">→</span>
+                        <label class="sfield">
+                            <span class="sf-label">End</span>
+                            <input type="number" id="sHrEnd" min="0" max="23" value="6">
+                        </label>
+                    </div>
+                </div>
+                <div class="scard">
+                    <div class="scard-head">Timings</div>
+                    <label class="sfield">
+                        <span class="sf-label">Loitering threshold (sec)</span>
+                        <input type="number" id="sLoiter" min="5" max="300" value="30">
+                    </label>
+                    <label class="sfield">
+                        <span class="sf-label">Alert cooldown (sec)</span>
+                        <input type="number" id="sCooldown" min="10" max="600" value="60">
+                    </label>
+                    <label class="sfield">
+                        <span class="sf-label">Post-motion buffer (sec)</span>
+                        <input type="number" id="sPostRec" min="3" max="120" value="10">
+                    </label>
+                </div>
+            </div>
+            <div class="log-card">
+                <div class="card-head">
+                    <span class="ch-title">📋 System Log</span>
+                </div>
+                <div class="log-box" id="logBox">
+                    <div class="log-empty">Waiting for events...</div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+</div>
+
+<!-- Camera detail modal -->
+<div class="modal-backdrop" id="camModal" style="display:none" onclick="closeCamModal(event)">
+    <div class="modal">
+        <div class="modal-head">
+            <span id="modalTitle">Camera Detail</span>
+            <button class="modal-close" onclick="closeCamModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="modal-video">
+                <img id="modalFeed" src="" alt="Feed">
+                <div class="v-rec" id="modalRec" style="display:none">
+                    <span class="v-rec-dot"></span> REC
+                </div>
+                <div class="v-threat" id="modalThreat">SAFE</div>
+            </div>
+            <div class="modal-controls">
+                <button class="btn btn-outline" onclick="modalAction('rec_start')">⏺ Record</button>
+                <button class="btn btn-outline" onclick="modalAction('rec_stop')">⏹ Stop</button>
+                <button class="btn btn-outline" onclick="modalAction('snapshot')">📷 Snapshot</button>
+                <button class="btn btn-outline" id="modalArmBtn" onclick="modalAction('arm_toggle')">🔒 Arm</button>
+            </div>
+            <div class="modal-info" id="modalInfo"></div>
+        </div>
+    </div>
+</div>
+
+<div class="toast-area" id="toastArea"></div>
+<audio id="alertSound" preload="auto"></audio>
+<script src="js/app.js"></script>
+</body>
+</html>
